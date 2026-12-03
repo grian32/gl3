@@ -381,7 +381,7 @@ func (a *Analyzer) checkPrefix(expr *parser.PrefixExpression) (hir.Expr, bool) {
 
 func (a *Analyzer) resolveField(baseType hir.Type, expr *parser.InfixExpression) (int, bool) {
 	if baseType.Base != hir.StructType || baseType.Pointer != 0 {
-		a.appendDiagnostic(expr.Position(), "cannot access field on non-struct type `%s`", a.typeName(baseType))
+		a.appendDiagnostic(expr.Position(), "cannot access field on non-struct type `%s`", a.TypeName(baseType))
 		return 0, false
 	}
 	s := a.Structs[baseType.Struct]

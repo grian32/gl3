@@ -66,7 +66,10 @@ func (p *Parser) parseReturnStatement() Statement {
 }
 
 func (p *Parser) parseBlockStatement() *BlockStatement {
-	bs := &BlockStatement{Token: p.currToken}
+	bs := &BlockStatement{Token: p.currToken, position: util.Position{
+		StartLine: p.currToken.Position.StartLine,
+		StartCol:  p.currToken.Position.StartCol,
+	}}
 	bs.Statements = []Statement{}
 
 	for !p.currTokenIs(lexer.RBRACE) {
@@ -83,6 +86,7 @@ func (p *Parser) parseBlockStatement() *BlockStatement {
 		}
 	}
 
+	bs.position.CopyEnd(&p.currToken.Position)
 	return bs
 }
 

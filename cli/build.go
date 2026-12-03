@@ -149,11 +149,10 @@ type buildContext struct {
 	compiling map[string]bool
 	order     []*compiledModule
 	failed    map[string]error
-	// nil means print diagnostics to stdout and return import errors as-is.
-	report func(Diagnostic)
+	report    func(Diagnostic)
+	analyzers map[string]*sema.Analyzer
 }
 
-// moduleFailedError marks a module whose diagnostics were already reported.
 type moduleFailedError struct{ msg string }
 
 func (e *moduleFailedError) Error() string { return e.msg }
@@ -196,7 +195,6 @@ func (ctx *buildContext) compileGl3File(filePath string) (*compiledModule, error
 	return ctx.compileModule(absPath, string(input))
 }
 
-// compileBuiltin compiles builtins/<name>.gl3 from the embedded stdlib.
 func (ctx *buildContext) compileBuiltin(name string) (*compiledModule, error) {
 	input, err := ctx.builtinFs.ReadFile("builtins/" + name + ".gl3")
 	if errors.Is(err, fs.ErrNotExist) {
@@ -218,8 +216,6 @@ func (ctx *buildContext) compileImport(from string, path string) (*compiledModul
 	return ctx.compileGl3File(filepath.Join(filepath.Dir(from), path))
 }
 
-// NOTE: callers read the source before the cache check, so a module imported
-// from multiple files is re-read each time; negligible, but keep in mind.
 func (ctx *buildContext) compileModule(absPath string, input string) (*compiledModule, error) {
 	if module, ok := ctx.compiled[absPath]; ok {
 		return module, nil
@@ -277,6 +273,9 @@ func (ctx *buildContext) compileModule(absPath string, input string) (*compiledM
 	anal.Globals = imports.globals
 	anal.Symbols = imports.symbols
 	analyzed, diagnostics := anal.Analyze(program)
+	if ctx.analyzers != nil {
+		ctx.analyzers[absPath] = anal
+	}
 	if len(diagnostics) != 0 {
 		for _, d := range diagnostics {
 			ctx.diagnose(absPath, severityError, d.Position, d.Message)
@@ -361,7 +360,6 @@ func (imports *moduleImports) addStructs(supporting []supportingStruct) (map[hir
 		imports.structs = append(imports.structs, decl)
 	}
 
-	// All IDs must exist before remapping fields, including self references.
 	for _, decl := range added {
 		fields := make([]hir.TypedName, len(decl.Fields))
 		for i, field := range decl.Fields {

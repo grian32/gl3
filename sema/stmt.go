@@ -3,6 +3,7 @@ package sema
 import (
 	"gl3/hir"
 	"gl3/parser"
+	"gl3/util"
 )
 
 func (a *Analyzer) checkReturns() bool {
@@ -81,12 +82,20 @@ func (a *Analyzer) checkBodies() bool {
 			a.currentScope = &Scope{
 				Symbols: make(map[string]hir.Symbol, len(f.Parameters)),
 				Parent:  parentScope,
+				Range:   body.Position(),
 			}
 			a.currentFunction = f
 			f.Locals = make([]hir.Local, len(f.Parameters))
 			for j, param := range f.Parameters {
 				f.Locals[j] = hir.Local{Name: param.Name, Type: param.Type}
 				a.currentScope.Symbols[param.Name] = hir.LocalID(j)
+				a.Locals = append(a.Locals, LocalSymbol{
+					Function: f.Id,
+					Name:     param.Name,
+					Type:     param.Type,
+					Position: a.functionPositions[f.Id],
+					Visible:  *body.Position(),
+				})
 			}
 
 			checkedBody, ok := a.checkBlock(body)
@@ -210,6 +219,19 @@ func (a *Analyzer) checkStmt(stmt parser.Statement) (hir.Stmt, bool) {
 			Type: defType,
 		})
 		a.currentScope.Symbols[stmt.Name.Value] = id
+		declPos := stmt.Position()
+		a.Locals = append(a.Locals, LocalSymbol{
+			Function: a.currentFunction.Id,
+			Name:     stmt.Name.Value,
+			Type:     defType,
+			Position: declPos,
+			Visible: util.Position{
+				StartLine: declPos.EndLine,
+				StartCol:  declPos.EndCol,
+				EndLine:   a.currentScope.Range.EndLine,
+				EndCol:    a.currentScope.Range.EndCol,
+			},
+		})
 		if !exprOk {
 			return nil, false
 		}
@@ -267,7 +289,7 @@ func (a *Analyzer) checkWhile(stmt *parser.WhileStatement) (*hir.While, bool) {
 
 func (a *Analyzer) checkScopedBlock(block *parser.BlockStatement) (hir.Block, bool) {
 	parent := a.currentScope
-	a.currentScope = &Scope{Symbols: make(map[string]hir.Symbol), Parent: parent}
+	a.currentScope = &Scope{Symbols: make(map[string]hir.Symbol), Parent: parent, Range: block.Position()}
 	checked, ok := a.checkBlock(block)
 	a.currentScope = parent
 	return checked, ok

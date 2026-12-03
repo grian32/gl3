@@ -248,6 +248,7 @@ func (rs *ReturnStatement) Position() *util.Position {
 type BlockStatement struct {
 	Token      lexer.Token
 	Statements []Statement
+	position   util.Position
 }
 
 func (bs *BlockStatement) statementNode()       { /* noop */ }
@@ -265,9 +266,8 @@ func (bs *BlockStatement) String() string {
 	return out.String()
 }
 
-// Position should not be used
 func (bs *BlockStatement) Position() *util.Position {
-	return &zeroPos
+	return &bs.position
 }
 
 type FunctionParameter struct {

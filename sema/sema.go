@@ -11,6 +11,15 @@ import (
 type Scope struct {
 	Symbols map[string]hir.Symbol
 	Parent  *Scope
+	Range   *util.Position
+}
+
+type LocalSymbol struct {
+	Function hir.FunctionID
+	Name     string
+	Type     hir.Type
+	Position *util.Position
+	Visible  util.Position
 }
 
 type Analyzer struct {
@@ -34,6 +43,8 @@ type Analyzer struct {
 	loopDepth       int
 
 	containsVariadic bool
+
+	Locals []LocalSymbol
 
 	diagnostics []Diagnostic
 }
@@ -93,11 +104,23 @@ end:
 	}, a.diagnostics
 }
 
-func (a *Analyzer) typeName(t hir.Type) string {
+func (a *Analyzer) TypeName(t hir.Type) string {
 	if t.Base != hir.StructType {
 		return t.String()
 	}
 	return a.Structs[t.Struct].Name + strings.Repeat("*", int(t.Pointer))
+}
+
+func (a *Analyzer) DeclPosition(symbol hir.Symbol) *util.Position {
+	switch s := symbol.(type) {
+	case hir.StructID:
+		return a.structPositions[s]
+	case hir.FunctionID:
+		return a.functionPositions[s]
+	case hir.GlobalID:
+		return a.globalPositions[s]
+	}
+	return nil
 }
 
 func (a *Analyzer) resolveSymbol(name string) (hir.Symbol, bool) {
